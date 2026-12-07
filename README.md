@@ -1,165 +1,72 @@
 # Splitwise MCP
 
-![Python](https://img.shields.io/badge/Python-3.12%2B-blue)
-![Protocol](https://img.shields.io/badge/Protocol-MCP-green)
-![Status](https://img.shields.io/badge/Status-In%20Development-orange)
+A private, read-only Model Context Protocol server for personal Splitwise expenses, hosted on Cloudflare Workers.
 
-A Model Context Protocol (MCP) server that bridges the Splitwise API and AI assistants, enabling natural language interaction with personal and shared expenses.
+## Features
 
-## Overview
+- Retrieve the current user, friends and balances, groups, and individual or paginated expenses.
+- Filter expenses by group, friend or date range.
+- Preserve original currency and share values. Exclude deleted records and settlements when calculating spending.
+- Authenticate every MCP request with a separate, high-entropy bearer token.
+- Test the endpoint with a standalone command-line client.
 
-Splitwise MCP aims to simplify expense management by allowing AI assistants to retrieve, analyze, reconcile, and manage shared expenses through a standardized interface.
+No expense mutation tools are exposed. The server does not persist expense data.
 
-The project is designed with security, extensibility, and ease of deployment in mind.
+## Development
 
-## Planned Features
+Requires Node.js 24 (22+ is the target minimum) and npm.
 
-- Retrieve authenticated user information.
-- Access friends, groups, and outstanding balances.
-- Retrieve and filter expense history.
-- Analyze spending patterns.
-- Reconcile shared expenses.
-- Create and update expenses with user approval.
-- Support integration with ChatGPT and compatible MCP clients.
-- Support local and cloud deployments.
-
-## Architecture
-
-```text
-AI Assistant / ChatGPT
-          |
-     MCP Protocol
-          |
-  Splitwise MCP Server
-          |
-    Splitwise REST API
-          |
-    Splitwise Account
+```sh
+npm install
+npm run typecheck
+npm test
+npx cf deploy --dry-run
 ```
 
-## Technology Stack
+Use the local Cloudflare CLI for development:
 
-| Technology | Purpose |
-|---|---|
-| Python | Core application |
-| MCP SDK | Model Context Protocol implementation |
-| HTTPX | Asynchronous HTTP client |
-| Pydantic | Data validation |
-| python-dotenv | Environment configuration |
-| Splitwise API v3.0 | Expense management |
-| GitHub | Version control |
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.12 or later (target version)
-- Git
-- Splitwise account
-- Splitwise API key
-
-### Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/AviMehta90/splitwise-mcp.git
-cd splitwise-mcp
+```sh
+cp .dev.vars.example .dev.vars
+chmod 600 .dev.vars
+npx cf dev
 ```
 
-Create and activate a virtual environment:
+Edit the ignored local secrets file and set SPLITWISE_API_KEY and MCP_ACCESS_TOKEN. Generate the latter with `openssl rand -hex 32`. Do not reuse the Splitwise API key as the MCP token.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
+## CLI
+
+Set MCP_URL and MCP_ACCESS_TOKEN in your shell environment. Use HTTPS for remote endpoints.
+
+```sh
+npm run client
+npm run client -- get_friends
+npm run client -- get_expenses '{"limit":20,"offset":0}'
 ```
 
-Install dependencies:
+The first command discovers tools; the others invoke them. Output contains private data, so avoid sending it to public logs.
 
-```bash
-pip install -r requirements.txt
-```
+## Deployment
 
-### Configuration
+Cloudflare Workers Free is the intended hosting tier. No paid services or extra bindings are required. Check the account plan before deploying. GitHub Actions runs type checks, tests and a deployment dry run on PRs and main. Production deployment is opt-in and requires:
 
-Register an application at the [Splitwise Developer Portal](https://secure.splitwise.com/apps) and generate an API key.
+- Repository variable ENABLE_DEPLOY=true
+- Repository variable CLOUDFLARE_ACCOUNT_ID
+- Repository secret CLOUDFLARE_API_TOKEN, scoped to the intended account and Worker deployment permissions.
 
-Create your local environment file:
+After the first deployment, add SPLITWISE_API_KEY and MCP_ACCESS_TOKEN as encrypted secrets in the Worker dashboard. The MCP endpoint fails closed until both are present. Never enter secrets in a GitHub issue, commit, chat or workflow log.
 
-```bash
-cp .env.example .env
-chmod 600 .env
-```
+The endpoint is /mcp. /health reports liveness only. Verify that unauthorized calls return 401 after configuration. The bearer-token implementation is intended for personal clients; ChatGPT compatibility must be checked before connecting. If the client requires OAuth, implement standards-compliant single-user OAuth before enabling it. Never disable authentication.
 
-Configure the environment variable:
+## Workflow
 
-```dotenv
-SPLITWISE_API_KEY=your_api_key
-```
+Use feature branches and PRs, review successful CI checks, then merge to main. Deployment must remain disabled until credentials, free-tier settings, and authentication checks are verified.
 
-Never commit your `.env` file or expose your API credentials.
+The Python files on the initial branch are historical scaffolding; TypeScript is the active implementation. The initial release is under development. Dependency locking, CI execution, authenticated integration testing and deployment must be verified before production.
 
-## Planned MCP Tools
+## References
 
-| Tool | Description |
-|---|---|
-| `get_current_user` | Retrieve authenticated user information |
-| `get_friends` | Retrieve friends and balances |
-| `get_groups` | Retrieve expense groups |
-| `get_expenses` | Retrieve paginated expense history |
-| `get_expense` | Retrieve individual expense details |
-| `get_balances` | Summarize outstanding balances |
-| `create_expense` | Create a shared expense |
-| `update_expense` | Update an existing expense |
+- [Splitwise API](https://dev.splitwise.com/)
+- [Cloudflare MCP handler](https://developers.cloudflare.com/agents/model-context-protocol/apis/handler-api/)
+- [Cloudflare CI](https://developers.cloudflare.com/cf/ci/)
 
-## Project Structure
-
-```text
-splitwise-mcp/
-├── server.py
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── README.md
-```
-
-## Security
-
-- Credentials are managed through environment variables.
-- Secrets are excluded from version control.
-- Read-only access is prioritized during initial development.
-- Write operations will require explicit user approval.
-- Public deployments must use appropriate authentication.
-- Sensitive information must not be exposed in application logs.
-
-## Development Roadmap
-
-- [x] Repository initialization
-- [x] Python environment setup
-- [x] Dependency installation
-- [ ] Splitwise API client
-- [ ] Read-only MCP tools
-- [ ] Error handling and input validation
-- [ ] Unit and integration tests
-- [ ] ChatGPT integration
-- [ ] Secure MCP tunnel
-- [ ] Expense creation and updates
-- [ ] Docker support
-- [ ] CI/CD pipeline
-- [ ] Cloud deployment
-
-## Resources
-
-- [Splitwise API Documentation](https://dev.splitwise.com/)
-- [Model Context Protocol](https://modelcontextprotocol.io/)
-- [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
-
-## Disclaimer
-
-This is an independent project and is not affiliated with, endorsed by, or officially maintained by Splitwise or OpenAI.
-
-## Author
-
-**Avi Mehta**
-
-[GitHub](https://github.com/AviMehta90)
+Independent personal project by Avi Mehta. Not affiliated with Splitwise or OpenAI.
