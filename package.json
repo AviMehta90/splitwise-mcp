@@ -9,7 +9,8 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "client": "tsx scripts/client.ts"
+    "client": "tsx scripts/client.ts",
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
@@ -17,9 +18,10 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20261201.0",
+    "@cloudflare/workers-types": "^4.20260101.0",
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "cf": "^0.20.0"
   }
 }
