@@ -33,6 +33,12 @@ npx cf dev
 
 Edit the ignored local secrets file and set SPLITWISE_API_KEY and MCP_ACCESS_TOKEN. Generate the latter with `openssl rand -hex 32`. Do not reuse the Splitwise API key as the MCP token.
 
+## Browser management console
+
+Open the Worker root URL or /console. The console displays liveness, connection status, discovered MCP tools, a JSON argument editor, results and latency. Enter your separate MCP access token to connect; it stays in page memory only. Disconnect or refresh clears the token and output. The shell is publicly reachable but all Splitwise requests go through the authenticated /mcp route. Never enter the Splitwise API key into the console.
+
+This console is a diagnostic and read-only tool interface, not an expense editing UI or Cloudflare account administration panel.
+
 ## CLI
 
 Set MCP_URL and MCP_ACCESS_TOKEN in your shell environment. Use HTTPS for remote endpoints.
