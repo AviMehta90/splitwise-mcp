@@ -3,6 +3,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
 import { SplitwiseClient } from "./splitwise-client";
 import { authorize } from "./auth";
+import { consoleResponse } from "./console";
 
 interface Env { SPLITWISE_API_KEY?: string; MCP_ACCESS_TOKEN?: string }
 const annotations = {readOnlyHint:true, destructiveHint:false, idempotentHint:true, openWorldHint:true};
@@ -28,6 +29,7 @@ export function createServer(key: string) {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (request.method === "GET" && ["/", "/console", "/console.js"].includes(path)) return consoleResponse(path);
     if (path === "/health" && request.method === "GET") return new Response("ok",{headers:{"Cache-Control":"no-store"}});
     if (path !== "/mcp") return new Response("Not found",{status:404});
     if (!env.MCP_ACCESS_TOKEN || env.MCP_ACCESS_TOKEN.length < 32 || !env.SPLITWISE_API_KEY) return new Response("Not configured",{status:503});
