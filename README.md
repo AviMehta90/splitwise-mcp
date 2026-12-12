@@ -35,9 +35,9 @@ Edit the ignored local secrets file and set SPLITWISE_API_KEY and MCP_ACCESS_TOK
 
 ## Browser management console
 
-Open the Worker root URL or /console. The console displays liveness, connection status, discovered MCP tools, a JSON argument editor, results and latency. Enter your separate MCP access token to connect; it stays in page memory only. Disconnect or refresh clears the token and output. The shell is publicly reachable but all Splitwise requests go through the authenticated /mcp route. Never enter the Splitwise API key into the console.
+The owner-private Sites console connects to the MCP endpoint using a separate MCP bearer token. The token remains in the browser session. The server validates browser origins against the exact HTTPS origin in CONSOLE_ORIGIN. Its legacy console is available only on loopback for local development.
 
-This console is a diagnostic and read-only tool interface, not an expense editing UI or Cloudflare account administration panel.
+The server exposes read-only tools. Never put the Splitwise API key in the console.
 
 ## CLI
 
@@ -59,15 +59,15 @@ Cloudflare Workers Free is the intended hosting tier. No paid services or extra 
 - Repository variable CLOUDFLARE_ACCOUNT_ID
 - Repository secret CLOUDFLARE_API_TOKEN, scoped to the intended account and Worker deployment permissions.
 
-After the first deployment, add SPLITWISE_API_KEY and MCP_ACCESS_TOKEN as encrypted secrets in the Worker dashboard. The MCP endpoint fails closed until both are present. Never enter secrets in a GitHub issue, commit, chat or workflow log.
+After the first deployment, add SPLITWISE_API_KEY and MCP_ACCESS_TOKEN as encrypted secrets in the Worker dashboard. Set CONSOLE_ORIGIN to the exact HTTPS origin of the private Sites console, without a trailing slash. The MCP endpoint fails closed until both are present. Never enter secrets in a GitHub issue, commit, chat or workflow log.
 
-The endpoint is /mcp. /health reports liveness only. Verify that unauthorized calls return 401 after configuration. The bearer-token implementation is intended for personal clients; ChatGPT compatibility must be checked before connecting. If the client requires OAuth, implement standards-compliant single-user OAuth before enabling it. Never disable authentication.
+The endpoint is /mcp. /health requires the MCP bearer token. Verify that unauthorized calls return 401 after configuration. The bearer-token implementation is intended for personal clients; ChatGPT compatibility must be checked before connecting. If the client requires OAuth, implement standards-compliant single-user OAuth before enabling it. Never disable authentication.
 
 ## Workflow
 
 Use feature branches and PRs, review successful CI checks, then merge to main. Deployment must remain disabled until credentials, free-tier settings, and authentication checks are verified.
 
-The Python files on the initial branch are historical scaffolding; TypeScript is the active implementation. The initial release is under development. Dependency locking, CI execution, authenticated integration testing and deployment must be verified before production.
+The Python files on the initial branch are historical scaffolding; TypeScript is the active implementation. The initial release is under development. Live Splitwise integration and deployment must be verified before production.
 
 ## References
 
