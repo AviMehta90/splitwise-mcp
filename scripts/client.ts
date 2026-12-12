@@ -1,3 +1,4 @@
+export {};
 // Minimal Streamable HTTP JSON-RPC diagnostics client. No credentials in CLI args.
 const endpoint=process.env.MCP_URL;
 const token=process.env.MCP_ACCESS_TOKEN;

@@ -33,3 +33,8 @@ node_modules/
 .wrangler/
 .cf/
 coverage/
+
+# Generated Worker metadata and console downloads
+.cloudflare/
+console/public/README.md
+console/public/splitwise-console.zip

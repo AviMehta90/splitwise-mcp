@@ -7,9 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "client": "tsx scripts/client.ts",
+    "client": "node --import tsx scripts/client.ts",
     "deploy": "cf deploy"
   },
   "dependencies": {
@@ -18,10 +18,12 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/workers-types": "^4.20260101.0",
     "@types/node": "^22.0.0",
+    "cf": "1.0.0-rc.1",
     "tsx": "^4.0.0",
     "typescript": "^5.9.0",
-    "cf": "1.0.0-rc.1"
+    "vite": "^8.4.2"
   }
 }
