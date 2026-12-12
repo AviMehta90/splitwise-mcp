@@ -18,8 +18,8 @@ let token = "", session = null, protocol = "2025-03-26", tools = [], generation 
 const display = (id,value) => { $(id).textContent = value; };
 const status = (msg,error=false) => { display("status",msg); $("status").className=error?"err":"ok"; };
 function controls(){ $("connect").disabled=busy; $("run").disabled=busy||!connected||!tools.length; $("tool").disabled=busy||!connected; $("copy").disabled=$("output").textContent==="No response yet."; }
-function reset(){generation++;token="";session=null;protocol="2025-03-26";tools=[];connected=false;busy=false;$("token").value="";display("auth","Disconnected");display("count","—");$("inventory").replaceChildren();$("tool").replaceChildren();$("quick").replaceChildren();$("args").value="{}";display("output","No response yet.");display("timing","");controls();}
-async function health(){try{const r=await fetch("/health",{cache:"no-store"});display("health",r.ok?"Online":"Unavailable");}catch{display("health","Offline");}}
+function reset(){generation++;token="";session=null;protocol="2025-03-26";tools=[];connected=false;busy=false;$("token").value="";display("health","Disconnected");display("auth","Disconnected");display("count","—");$("inventory").replaceChildren();$("tool").replaceChildren();$("quick").replaceChildren();$("args").value="{}";display("output","No response yet.");display("timing","");controls();}
+async function health(){const g=generation;try{const r=await fetch("/health",{cache:"no-store",headers:{Authorization:"Bearer "+token}});if(g===generation)display("health",r.ok?"Online":"Unavailable");}catch{if(g===generation)display("health","Offline");}}
 async function rpc(method,params={},notification=false){
  const g=generation;
  const headers={Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json, text/event-stream","MCP-Protocol-Version":protocol};
@@ -48,7 +48,7 @@ function renderTools(){const list=$("inventory"), select=$("tool"), quick=$("qui
  const b=document.createElement("button");b.textContent=t.name.replace(/^get_/,"").replaceAll("_"," ");b.addEventListener("click",()=>choose(t.name));quick.append(b);}
  if(tools.length)choose(tools[0].name);display("count",String(tools.length));}
 $("connect").addEventListener("click",async()=>{const entered=$("token").value.trim();if(!entered)return status("Enter an MCP access token.",true);reset();token=entered;const g=generation;busy=true;controls();status("Connecting…");
- try{const init=await rpc("initialize",{protocolVersion:protocol,capabilities:{},clientInfo:{name:"splitwise-console",version:"0.1.0"}});protocol=init.protocolVersion;await rpc("notifications/initialized",{},true);const list=await rpc("tools/list");if(g!==generation)return;tools=list.tools||[];connected=true;renderTools();display("auth","Connected");status("Connected. Tool inventory loaded.");}
+ try{const init=await rpc("initialize",{protocolVersion:protocol,capabilities:{},clientInfo:{name:"splitwise-console",version:"0.1.0"}});protocol=init.protocolVersion;await rpc("notifications/initialized",{},true);const list=await rpc("tools/list");if(g!==generation)return;tools=list.tools||[];connected=true;renderTools();health();display("auth","Connected");status("Connected. Tool inventory loaded.");}
  catch(e){if(g!==generation)return;reset();status(e.message,true);}
  finally{if(g===generation){busy=false;controls();}}});
 $("disconnect").addEventListener("click",()=>{reset();status("Disconnected.");});
@@ -59,7 +59,7 @@ $("run").addEventListener("click",async()=>{if(!connected||busy)return;let args;
  finally{if(g===generation){busy=false;display("timing",Math.round(performance.now()-start)+" ms");controls();}}});
 $("clear").addEventListener("click",()=>{display("output","No response yet.");display("timing","");controls();});
 $("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("output").textContent);status("Copied. Treat output as private.");}catch{status("Clipboard unavailable.",true);}});
-window.addEventListener("pagehide",reset);health();controls();
+window.addEventListener("pagehide",reset);reset();
 `;
 
 export function consoleResponse(path: string): Response {
