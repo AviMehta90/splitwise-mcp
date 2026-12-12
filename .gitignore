@@ -24,3 +24,17 @@ build/
 
 # Logs
 *.log
+
+# Node and Worker secrets
+node_modules/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+.cf/
+coverage/
+
+# Generated Worker metadata and console downloads
+.cloudflare/
+console/public/README.md
+console/public/splitwise-console.zip
