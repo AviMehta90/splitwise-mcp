@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src https: http://localhost:* http://127.0.0.1:* http://[::1]:*; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>Splitwise MCP Console</title>
+<meta name="description" content="Private console for inspecting MCP tools, testing requests and viewing responses. Starts with simulated Splitwise data.">
+<link rel="icon" href="./mark.svg">
+<link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./console.css">
+<script type="module" src="./oauth-return.js"></script>
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="topbar">
+<div class="frame">
+  <h1><img src="./mark.svg" width="32" height="34" alt="">Splitwise <span>MCP</span></h1>
+  <nav aria-label="Workspace">
+    <button class="navitem current" id="console" aria-current="page"><i data-i="terminal"></i>Console</button>
+    <button class="navitem" id="history"><i data-i="history"></i>History<span class="count" id="historyCount" hidden></span></button>
+    <button class="navitem" id="server"><i data-i="server"></i>Server</button>
+  </nav>
+  <div class="utilities">
+    <button aria-label="How to use" id="docs" class="plain"><i data-i="book"></i><span>How to use</span></button>
+    <button id="api" aria-label="API reference" class="plain"><i data-i="code"></i><span>API reference</span></button>
+    <button id="theme" class="icon" title="Switch to light mode" aria-label="Switch to light mode"><i data-i="sun"></i></button>
+    <span class="rule"></span><button class="avatar" id="profile" aria-label="Private workspace settings" title="Private workspace settings">AM</button>
+  </div>
+</div>
+</header>
+<main class="frame" id="home">
+  <section id="connection" class="banner panel" aria-label="Connection status">
+    <svg id="wave" viewBox="0 0 720 116" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="server-symbol"><i data-i="server"></i></div>
+    <div class="server-info">
+      <div class="row"><h2 id="serverName">Demo server</h2><span id="state" role="status" class="badge ok">Connected</span></div>
+      <div class="row endpoint"><span id="endpoint">demo://splitwise</span><button class="icon" id="copyEndpoint" aria-label="Copy endpoint" title="Copy endpoint"><i data-i="copy"></i></button></div>
+    </div>
+    <button id="configure" class="button"><i data-i="sliders"></i>Configure<span class="optional"> connection</span></button>
+  </section>
+  <div class="workspace">
+    <aside class="panel tools" aria-label="Tool browser" id="toolPanel">
+      <div class="panel-head">
+        <h2><i data-i="wrench"></i>Tools<span class="count" id="toolCount">0</span></h2>
+        <button class="icon" id="refresh" title="Refresh tools" aria-label="Refresh tools"><i data-i="refresh"></i></button>
+      </div>
+      <button class="mobile-picker button" id="picker" aria-expanded="false" aria-controls="toolBrowser"><span id="mobileTool"></span><i data-i="down"></i></button>
+      <div id="toolBrowser">
+        <div class="search"><i data-i="search"></i><input type="search" id="search" aria-label="Search tools" placeholder="Search tools..." autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
+        <div id="toolList"></div>
+      </div>
+    </aside>
+    <section class="panel request" aria-label="Request">
+      <div class="panel-head">
+        <h2><i data-i="terminal"></i>Request</h2>
+        <div class="actions">
+          <button class="icon" id="reset" aria-label="Reset arguments" title="Reset arguments"><i data-i="undo"></i></button>
+          <button class="icon" id="copyRequest" aria-label="Copy JSON-RPC request" title="Copy JSON-RPC request"><i data-i="copy"></i></button>
+        </div>
+      </div>
+      <div id="requestInfo">
+        <div class="row"><h3 id="toolName"></h3><span class="badge" id="kind"></span></div>
+        <p id="description"></p>
+      </div>
+      <div class="tabs" id="requestTabs">
+        <button class="selected" aria-pressed="true" id="argsTab">Arguments</button><button id="schemaTab" aria-pressed="false">Schema</button>
+        <button class="plain tail" id="format" title="Format JSON"><i data-i="format"></i>Format</button>
+      </div>
+      <div class="editor" id="editor">
+        <div id="numbers" class="gutter" aria-hidden="true"></div>
+        <div class="text-area">
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea id="args" wrap="off" aria-label="Request arguments (JSON)" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="code-view" id="schema" hidden tabindex="0" aria-label="Tool input schema"></div>
+      <div id="argError" class="inline-error" role="alert" hidden></div>
+      <div class="request-footer">
+        <span class="hint" id="validation" aria-live="polite"></span>
+        <button class="button primary" id="run"><i data-i="play"></i>Run tool <kbd id="keyHint">⌘ ↵</kbd></button>
+      </div>
+    </section>
+    <section class="panel response" id="response" aria-label="Response">
+      <div class="panel-head">
+        <h2><i data-i="braces"></i>Response</h2>
+        <div class="actions">
+          <button class="icon" id="copyResult" aria-label="Copy response" title="Copy response"><i data-i="copy"></i></button>
+          <button class="icon" id="expand" aria-label="Expand response" title="Expand response"><i data-i="expand"></i></button>
+        </div>
+      </div>
+      <div id="metrics" aria-live="polite"></div>
+      <div class="tabs">
+        <button class="selected" id="prettyTab" aria-pressed="true">Formatted</button><button id="rawTab" aria-pressed="false">Raw</button>
+        <button id="wrap" class="icon tail" title="Wrap lines" aria-label="Wrap lines" aria-pressed="false"><i data-i="wrap"></i></button>
+      </div>
+      <div id="result" class="code-view" tabindex="0" aria-label="Response content"></div>
+    </section>
+  </div>
+  <footer>
+    <span id="notice"></span>
+    <div class="protocol"><span id="protocol"></span><b>·</b>JSON-RPC 2.0</div>
+  </footer>
+</main>
+<main class="frame subpage" id="subpage" hidden></main>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="modal-head"><h2 id="dialogTitle"></h2><button id="close" class="icon" aria-label="Close"><i data-i="x"></i></button></div>
+  <div id="content"></div>
+</dialog>
+<dialog id="full" aria-label="Expanded response"></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
