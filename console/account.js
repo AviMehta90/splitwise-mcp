@@ -1,6 +1,8 @@
 const base='https://kuiysvmlddnghlwgcoyr.supabase.co'
 const publicKey='sb_publishable_mg-oN1tpD_ZKAPQhRTR4qw_1xlrTPG0'
 const $=id=>document.getElementById(id)
+if(window.parent!==window)document.documentElement.classList.add('embedded')
+function notifyAccount(email=null){if(window.parent!==window)window.parent.postMessage({type:'splitwise-account',email},location.origin)}
 let popup=null, verifier='', session=null, interval=null, expiry=null, pending=false
 const message=text=>{$('status').textContent=text}
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
@@ -61,6 +63,7 @@ window.addEventListener('message',async e=>{
     session={access_token:data.access_token}
     const user=await api('user',{headers:{Authorization:'Bearer '+session.access_token}})
     $('email').textContent=user.email||'No email returned'
+    notifyAccount(user.email)
     $('verified').textContent=user.email_confirmed_at?'Email verified':'Email verification pending'
     $('details').hidden=false
     $('signin').hidden=true
@@ -86,6 +89,7 @@ window.addEventListener('pagehide',()=>{session=null;clearAdmin();reset()})
 
 let adminPage=0, adminBusy=false
 function clearAdmin(){
+  if(!session)notifyAccount()
   $('admin').hidden=true
   for(const id of ['adminAccounts','adminActivity','adminAudit','adminSummary','adminStatus'])$(id).replaceChildren()
 }
@@ -136,3 +140,5 @@ async function loadAdmin(page=adminPage){
 $('refreshAdmin').onclick=()=>loadAdmin()
 $('prevPage').onclick=()=>loadAdmin(adminPage-1)
 $('nextPage').onclick=()=>loadAdmin(adminPage+1)
+
+window.addEventListener('message',e=>{if(e.source===window.parent&&e.origin===location.origin&&e.data?.type==='splitwise-signout')$('signout').click()})

@@ -69,10 +69,22 @@ $('theme').onclick=()=>{
   setTitle($('theme'),'Switch to '+(next==='dark'?'light':'dark')+' mode')
   $('theme').innerHTML=icon(next==='dark'?'sun':'moon')
 }
+let accountEmail=null
+const accountModal=$('accountModal'),accountFrame=$('accountFrame')
+function openAccount(){if(modal.open)modal.close();if(!accountModal.open)accountModal.showModal()}
+$('closeAccount').onclick=()=>accountModal.close()
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==accountFrame.contentWindow||e.data?.type!=='splitwise-account')return
+  accountEmail=typeof e.data.email==='string'?e.data.email:null
+  $('profile').textContent=accountEmail?'Account':'Sign in'
+  $('profile').title=accountEmail||'Sign in with Google'
+  $('profile').setAttribute('aria-label',accountEmail?'Your account':'Sign in with Google')
+})
+$('profile').textContent='Sign in'
 $('profile').onclick=()=>{
-  dialog('Private workspace','<p>'+icon('lock')+' <strong>Avi Mehta</strong></p><p><a href="account.html">Sign in with Google</a></p><p>History, drafts and the MCP connection stay in this tab. Resetting clears them and starts a fresh demo.</p><div class="modal-foot">'+button('cancel','Cancel')+button('restart','Reset session','danger')+'</div>')
-  $('restart').disabled=busy
-  $('restart').onclick=()=>{client?.close();location.replace(location.pathname);location.reload()}
+  dialog('Your account','<p>'+icon('lock')+' <strong>'+esc(accountEmail||'You are not signed in')+'</strong></p><p>Manage your account, sign-in and admin access here. The MCP playground connection is currently managed separately.</p><div class="modal-foot">'+button('cancel','Close')+button('openAccount',accountEmail?'Open account':'Sign in with Google','primary')+(accountEmail?button('signoutAccount','Sign out'):'')+'</div>')
+  $('openAccount').onclick=openAccount
+  if($('signoutAccount'))$('signoutAccount').onclick=()=>{accountFrame.contentWindow.postMessage({type:'splitwise-signout'},location.origin);modal.close()}
 }
 function refreshBanner(){
   const online=client&&!stale

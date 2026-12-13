@@ -27,7 +27,7 @@
     <button aria-label="How to use" id="docs" class="plain"><i data-i="book"></i><span>How to use</span></button>
     <button id="api" aria-label="API reference" class="plain"><i data-i="code"></i><span>API reference</span></button>
     <button id="theme" class="icon" title="Switch to light mode" aria-label="Switch to light mode"><i data-i="sun"></i></button>
-    <span class="rule"></span><button class="avatar" id="profile" aria-label="Private workspace settings" title="Private workspace settings">AM</button>
+    <span class="rule"></span><button class="avatar" id="profile" aria-label="Private workspace settings" title="Private workspace settings">Account</button>
   </div>
 </div>
 </header>
@@ -110,5 +110,6 @@
   <div id="content"></div>
 </dialog>
 <dialog id="full" aria-label="Expanded response"></dialog>
+<dialog id="accountModal" aria-label="Your account"><div class="modal-head"><h2>Account</h2><button id="closeAccount" class="icon" aria-label="Close account">✕</button></div><iframe id="accountFrame" src="account.html?embedded" title="Google sign-in and admin workspace"></iframe></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>
