@@ -1,6 +1,6 @@
 # Splitwise MCP
 
-A private, read-only Model Context Protocol server for personal Splitwise expenses, hosted on Cloudflare Workers.
+A read-only Splitwise MCP server and private management console, with a separate multi-user gateway backed by Supabase Auth and Vault.
 
 ## Features
 
@@ -35,9 +35,11 @@ Edit the ignored local secrets file and set SPLITWISE_API_KEY and MCP_ACCESS_TOK
 
 ## Browser management console
 
-The owner-private Sites console connects to the MCP endpoint using a separate MCP bearer token. The token remains in the browser session. The server validates browser origins against the exact HTTPS origin in CONSOLE_ORIGIN. Its legacy console is available only on loopback for local development.
+The owner-private Sites console starts in live setup. Sign in with Google, connect your personal Splitwise key through the dedicated account form, then use the discovered read-only tools. The key is validated by the backend and encrypted in Supabase Vault. Google session tokens stay in the account iframe’s memory. A fixed-endpoint message bridge handles console calls without sending the session token to the parent page. Reloading requires signing in again.
 
-The server exposes read-only tools. Never put the Splitwise API key in the console.
+Demo mode is explicit and simulated. Other MCP endpoints remain configurable with an in-memory MCP bearer token. The personal Cloudflare Worker remains separate from the multi-user gateway and never acts as a credential fallback. Its legacy shell is available only on loopback.
+
+The server exposes read-only tools. Never paste a Splitwise key into MCP arguments or the MCP bearer-token field. Use only the signed-in account’s dedicated Splitwise connection form.
 
 ## CLI
 
@@ -76,3 +78,12 @@ The Python files on the initial branch are historical scaffolding; TypeScript is
 - [Cloudflare CI](https://developers.cloudflare.com/cf/ci/)
 
 Independent personal project by Avi Mehta. Not affiliated with Splitwise or OpenAI.
+
+
+## Multi-user gateway
+
+See [gateway setup and API reference](docs/multi-user-gateway.md). Source is in `supabase/functions/splitwise-gateway/`. Apply `database/user_gateway.sql` after the foundation and admin schema. The gateway relies on Supabase's backend-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment variables. Never copy the service role key into frontend code.
+
+The console uses Google sessions. Other supported clients can use named 256-bit random MCP tokens, stored only as SHA-256 hashes, with read-only scope, a 1–90 day expiry and individual revocation. Up to ten tokens can be active per user. Disconnecting Splitwise revokes all tokens and deletes the encrypted key. Rate limiting is 60 gateway requests per minute per account across all its clients.
+
+ChatGPT OAuth consent, public onboarding, account suspension controls and alert routing are not yet implemented. The console remains owner-private. Google sign-in alone does not provide ChatGPT MCP OAuth compatibility. Do not select “No authentication” to work around this.

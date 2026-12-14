@@ -1,14 +1,14 @@
 export function guide({head,button,esc,icon}){
-  return head('How to use','Try the demo first, then connect your own MCP server.','<a class="button" href="./README.md" download="README.md">'+icon('file')+'Download README</a>')+
+  return head('How to use','Sign in for live Splitwise access, or choose the demo to explore.','<a class="button" href="./README.md" download="README.md">'+icon('file')+'Download README</a>')+
   `<section class="panel">
     <h3>Try a request</h3>
-    <p>The console starts with a simulated <code>get_expenses</code> call. In <strong>Arguments</strong>, set <code>limit</code> to <code>1</code> and choose <strong>Run tool</strong>. The response should show one expense. Try <code>group_id</code> set to <code>9999</code> to see a tool error.</p>
+    <p>The console starts disconnected in live setup. For a simulation, choose <strong>Configure connection → Demo server → Use demo server</strong>, then select <code>get_expenses</code>. In <strong>Arguments</strong>, set <code>limit</code> to <code>1</code> and choose <strong>Run tool</strong>. The response should show one expense. Try <code>group_id</code> set to <code>9999</code> to see a tool error.</p>
     <p>Choose <strong>Schema</strong> to see accepted fields. Use <strong>Formatted</strong> to read the result or <strong>Raw</strong> to inspect the JSON-RPC envelope. The copy icon in Request copies the full request.</p>
     <p>The nine demo tools use fictional data in this tab. Create an expense and run <code>get_expenses</code> again to see it. Reload to restore the sample data.</p>
     <div class="row"><button class="button primary" data-page="console">Open console</button><button class="button" data-page="api">API reference</button></div>
   </section>
   <section class="panel">
-    <h3>Connect your server</h3>
+    <h3>Connect your Splitwise account</h3><p>Choose <strong>Sign in</strong> and continue with Google. In your account, submit your personal Splitwise API key. The backend verifies it with Splitwise and stores it encrypted. Your saved key is never returned to this page.</p><p>Once connected, the console automatically discovers five read-only live tools. No MCP bearer token is needed inside your signed-in console. Use <strong>Agent tokens</strong> to create a named, expiring token for clients that support bearer headers. Copy it once and keep it in your agent’s secret settings. Revoke it here when no longer needed.</p><p>Signing out clears the console’s live connection, responses, drafts and history. Disconnecting Splitwise deletes the stored key and revokes all agent tokens. ChatGPT OAuth and public onboarding are still pending.</p><h3>Connect another MCP server</h3>
     <p>Choose <strong>Configure connection</strong>, then <strong>Live server</strong>. Enter a trusted HTTPS MCP endpoint. A local server on a loopback address can also work if your browser permits it. Supply a short-lived MCP access token only if the server requires one.</p>
     <p>The console initializes the session and lists tools before switching. A failed attempt leaves the previous connection in place. Check the server name and endpoint before running a live tool. You will be asked to confirm each live call.</p>
     <p>From <strong>Server</strong>, test the connection with a ping, reload the tool list, inspect negotiated capabilities or disconnect. Disconnecting clears the MCP token and drafts. Tool history stays until you clear it or reload.</p>
@@ -20,7 +20,7 @@ export function guide({head,button,esc,icon}){
   </section>
   <section class="panel"><h3>Troubleshooting</h3>
     <details><summary>Network or cross-origin error</summary><p>Check DNS, TLS, redirects and browser access. Allow the exact origin <code>${esc(location.origin)}</code> on your MCP server. Handle CORS preflight for POST and DELETE, allow the headers in the API reference and expose <code>Mcp-Session-Id</code>. Check browser policy if requests are blocked before reaching the service.</p></details>
-    <details><summary>Unauthorized or forbidden</summary><p>Check the MCP token expiry, scope and origin policy. Do not enter Splitwise credentials here. The MCP server must handle Splitwise authentication.</p></details>
+    <details><summary>Unauthorized or forbidden</summary><p>Check the MCP token expiry, scope and origin policy. The connection dialog accepts MCP tokens only. Submit a Splitwise API key only through your signed-in account’s dedicated Splitwise connection form.</p></details>
     <details><summary>Missing tools or protocol errors</summary><p>Verify the Streamable HTTP path and MCP version. For a stdio-only server, add an authenticated HTTP adapter. Refresh the catalog after a tool change and reconnect after session expiry.</p></details>
     <details><summary>Timeout on a write</summary><p>Inspect the current data or server logs before trying again. A timeout does not prove the operation failed. The console never retries a write automatically.</p></details>
   </section>
@@ -55,3 +55,4 @@ export function reference({head,sample,client,tools,esc,initParams,defaults,tool
     <p>Check <code>error</code> for RPC failures or <code>result.isError</code> for tool failures. Local transport failures appear as an error with <code>source</code> set to <code>console</code>. The client limits replies to 2 MiB and times out after 20 seconds.</p>
   </section>`
 }
+

@@ -2,7 +2,8 @@ const base='https://kuiysvmlddnghlwgcoyr.supabase.co'
 const publicKey='sb_publishable_mg-oN1tpD_ZKAPQhRTR4qw_1xlrTPG0'
 const $=id=>document.getElementById(id)
 if(window.parent!==window)document.documentElement.classList.add('embedded')
-function notifyAccount(email=null){if(window.parent!==window)window.parent.postMessage({type:'splitwise-account',email},location.origin)}
+let accountEmail=null,connected=false
+function notifyAccount(email=accountEmail){if(window.parent!==window)window.parent.postMessage({type:'splitwise-account',email,connected:!!email&&connected},location.origin)}
 let popup=null, verifier='', session=null, interval=null, expiry=null, pending=false
 const message=text=>{$('status').textContent=text}
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
@@ -63,12 +64,12 @@ window.addEventListener('message',async e=>{
     session={access_token:data.access_token}
     const user=await api('user',{headers:{Authorization:'Bearer '+session.access_token}})
     $('email').textContent=user.email||'No email returned'
-    notifyAccount(user.email)
+    accountEmail=user.email;notifyAccount(user.email)
     $('verified').textContent=user.email_confirmed_at?'Email verified':'Email verification pending'
     $('details').hidden=false
     $('signin').hidden=true
     $('signout').hidden=false
-    message('Signed in successfully.'); loadAdmin(0)
+    message('Signed in successfully.'); loadAdmin(0);loadConnection().catch(e=>message(e.message))
     expiry=setTimeout(()=>{session=null;clearAdmin();$('signout').hidden=true;$('signin').hidden=false;$('signin').disabled=false;$('details').hidden=true;message('Session expired. Please sign in again.')},Math.max(0,Math.min(data.expires_in||3600,3600)*1000))
   }catch(e){session=null;clearAdmin();reset();message(e.message)}
 })
@@ -89,7 +90,7 @@ window.addEventListener('pagehide',()=>{session=null;clearAdmin();reset()})
 
 let adminPage=0, adminBusy=false
 function clearAdmin(){
-  if(!session)notifyAccount()
+  if(!session){accountEmail=null;connected=false;clearConnection();notifyAccount(null)}
   $('admin').hidden=true
   for(const id of ['adminAccounts','adminActivity','adminAudit','adminSummary','adminStatus'])$(id).replaceChildren()
 }
@@ -142,3 +143,101 @@ $('prevPage').onclick=()=>loadAdmin(adminPage-1)
 $('nextPage').onclick=()=>loadAdmin(adminPage+1)
 
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.origin===location.origin&&e.data?.type==='splitwise-signout')$('signout').click()})
+
+const gateway=base+'/functions/v1/splitwise-gateway'
+let connectionBusy=false,tokenExpiry=null
+function dismissToken(){clearTimeout(tokenExpiry);$('tokenValue').value='';$('newToken').hidden=true}
+function clearConnection(){
+  dismissToken();$('splitwiseKey').value='';$('tokenName').value=''
+  $('connection').hidden=true;$('tokens').hidden=true;$('tokenList').replaceChildren()
+  $('connectionMessage').textContent='';$('tokenMessage').textContent=''
+}
+async function gatewayRequest(path,body={}){
+  const access=session?.access_token
+  if(!access)throw Error('Sign in with Google first.')
+  const response=await fetch(gateway+path,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+    headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)})
+  const data=await response.json()
+  if(session?.access_token!==access)throw Error('Session changed. Sign in again.')
+  if(!response.ok)throw Error(data.error||'Account request failed. HTTP '+response.status)
+  return data
+}
+function connectionLock(value){
+  connectionBusy=value
+  for(const id of ['saveKey','splitwiseKey','disconnectKey','createToken','refreshConnection'])$(id).disabled=value||(id==='createToken'&&!connected)
+  $('tokenList').querySelectorAll('button').forEach(button=>button.disabled=value)
+}
+async function loadConnection(){
+  if(!session)return
+  const data=await gatewayRequest('/account/status')
+  connected=data.connected===true
+  $('connection').hidden=false;$('tokens').hidden=false
+  $('connectionState').textContent=connected?'Connected to your personal Splitwise account.':'Connect your own Splitwise account to use live tools.'
+  $('saveKey').textContent=connected?'Replace Splitwise key':'Connect Splitwise'
+  $('disconnectKey').hidden=!connected
+  $('createToken').disabled=!connected||connectionBusy
+  $('tokenList').replaceChildren()
+  for(const token of data.tokens){
+    const row=document.createElement('div'),name=document.createElement('strong'),details=document.createElement('p')
+    row.className='token-row';name.textContent=token.name
+    const active=!token.revoked_at&&new Date(token.expires_at)>new Date()
+    details.textContent=token.prefix+'… · '+token.scope+' · '+(token.revoked_at?'Revoked':active?'Expires '+time(token.expires_at):'Expired')+' · Last used '+time(token.last_used_at)
+    row.append(name,details)
+    if(active){const button=document.createElement('button');button.className='button danger';button.textContent='Revoke';button.disabled=connectionBusy;button.onclick=()=>mutateConnection(async()=>{await gatewayRequest('/account/tokens/revoke',{id:token.id});dismissToken();$('tokenMessage').textContent='Token revoked.'});row.append(button)}
+    $('tokenList').append(row)
+  }
+  if(!data.tokens.length){const p=document.createElement('p');p.textContent='No agent tokens yet.';$('tokenList').append(p)}
+  notifyAccount()
+}
+async function mutateConnection(action){
+  if(connectionBusy)return
+  connectionLock(true)
+  try{await action();await loadConnection();loadAdmin()}
+  catch(e){if(session)$('connectionMessage').textContent=e.message;else message(e.message)}
+  finally{connectionLock(false)}
+}
+$('keyForm').onsubmit=e=>{
+  e.preventDefault()
+  let key=$('splitwiseKey').value.trim();$('splitwiseKey').value=''
+  mutateConnection(async()=>{
+    $('connectionMessage').textContent='Validating your Splitwise key...'
+    try{await gatewayRequest('/account/key',{api_key:key});$('connectionMessage').textContent='Splitwise connected. Your key is encrypted on the server.'}
+    finally{key=''}
+  })
+}
+$('disconnectKey').onclick=()=>{
+  if(!confirm('Disconnect your Splitwise account and revoke all its agent tokens?'))return
+  mutateConnection(async()=>{await gatewayRequest('/account/disconnect');dismissToken();$('connectionMessage').textContent='Splitwise disconnected. All agent tokens were revoked.'})
+}
+$('tokenForm').onsubmit=e=>{
+  e.preventDefault()
+  mutateConnection(async()=>{
+    dismissToken()
+    const data=await gatewayRequest('/account/tokens/create',{name:$('tokenName').value,days:Number($('tokenDays').value)})
+    $('tokenValue').value=data.token;data.token='';$('newToken').hidden=false
+    $('tokenName').value='';$('tokenMessage').textContent='New token created. Copy it before dismissing.'
+    tokenExpiry=setTimeout(dismissToken,120000)
+  })
+}
+$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText($('tokenValue').value);$('tokenMessage').textContent='Token copied. Paste it into your agent’s secret settings.'}catch{$('tokenValue').select();$('tokenMessage').textContent='Select and copy the token manually.'}}
+$('hideToken').onclick=dismissToken
+$('refreshConnection').onclick=()=>mutateConnection(async()=>{})
+// The parent can request only this fixed MCP endpoint. Session tokens stay here.
+window.addEventListener('message',async e=>{
+  if(window.parent===window||e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='splitwise-mcp-request')return
+  const {id,body}=e.data
+  if(typeof id!=='string'||id.length>100||typeof body!=='string'||body.length>16384)return
+  let result
+  try{
+    if(!session)throw Error('Sign in with Google to use your live connection.')
+    const access=session.access_token
+    const response=await fetch(gateway+'/mcp',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+      headers:{Authorization:'Bearer '+access,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body,signal:AbortSignal.timeout(20000)})
+    const text=await response.text()
+    if(text.length>2*1024*1024)throw Error('Response exceeded 2 MiB. Request fewer expenses.')
+    if(session?.access_token!==access)throw Error('Session ended. Sign in again.')
+    result={status:response.status,body:text,headers:{'Content-Type':response.headers.get('Content-Type')||'application/json'}}
+  }catch(err){result={status:session?503:401,body:JSON.stringify({error:err.message}),headers:{'Content-Type':'application/json'}}}
+  window.parent.postMessage({type:'splitwise-mcp-response',id,...result},location.origin)
+})
+
