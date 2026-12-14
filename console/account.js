@@ -240,3 +240,4 @@ window.addEventListener('message',async e=>{
   }catch(err){result={status:session?503:401,body:JSON.stringify({error:err.message}),headers:{'Content-Type':'application/json'}}}
   window.parent.postMessage({type:'splitwise-mcp-response',id,...result},location.origin)
 })
+

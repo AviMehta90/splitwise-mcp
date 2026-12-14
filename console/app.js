@@ -81,7 +81,7 @@ window.addEventListener('message',e=>{
   if(changed){accountGeneration++;history=[];drafts.clear();latest=null}
   accountEmail=email
   accountConnected=!!email&&e.data.connected===true
-  if(client?.account&&(!accountConnected||changed)){changeClient(null,[]);history=[];refreshBanner()}
+  if((client?.account&&!accountConnected)||(changed&&client&&!client.demo)){changeClient(null,[]);history=[];refreshBanner()}
   if(accountConnected&&!client?.account&&!busy)connectAccount()
   if(changed){showResult();refreshBanner();if(page!=='console')renderPage()}
   $('profile').textContent=accountEmail?'Account':'Sign in'
@@ -254,8 +254,10 @@ async function run(){
   if(busy||!client||!active||modal.open)return
   let parsed
   try{parsed=getArgs(args.value)}catch{setSchema(false);editor();args.focus();return}
+  const source=client,generation=accountGeneration
   const packet=toolPacket(requestNo+1,active.name,parsed)
-  if((!client.demo||active.annotations.destructiveHint)&&!(await confirmTool(packet)))return
+  if((!source.demo||active.annotations.destructiveHint)&&!(await confirmTool(packet)))return
+  if(client!==source||generation!==accountGeneration)return
   requestNo++
   setBusy(true);latest=null
   $('run').innerHTML=icon('refresh')+'Running...'
@@ -264,15 +266,19 @@ async function run(){
   $('copyResult').disabled=true
   const start=performance.now()
   let reply,connection=false
-  try{reply=await client.call(packet);stale=false;diagnostic=''}
+  try{reply=await source.call(packet);stale=false;diagnostic=''}
   catch(e){
     connection=e instanceof TransportError
-    const detail=e.message+(client.demo?'':' Verify the outcome on the server before repeating this request.')
+    const detail=e.message+(source.demo?'':' Verify the outcome on the server before repeating this request.')
     reply={jsonrpc:'2.0',id:packet.id,error:{code:-32000,message:detail,source:'console'}}
     diagnostic=detail;stale=connection
   }
+  if(client!==source||generation!==accountGeneration){
+    $('run').innerHTML=icon('play')+'Run tool <kbd>'+(apple?'⌘ ↵':'Ctrl ↵')+'</kbd>'
+    setBusy(false);latest=null;showResult();refreshBanner();return
+  }
   const ms=performance.now()-start,ok=!(reply.error||reply.result?.isError)
-  latest={name:active.name,request:packet,packet:reply,ok,connection,ms,bytes:new TextEncoder().encode(JSON.stringify(reply)).length,at:new Date(),demo:client.demo,endpoint:client.endpoint,failTitle:connection?'Connection failed':reply.error?'MCP request failed':'Tool returned an error'}
+  latest={name:active.name,request:packet,packet:reply,ok,connection,ms,bytes:new TextEncoder().encode(JSON.stringify(reply)).length,at:new Date(),demo:source.demo,endpoint:source.endpoint,failTitle:connection?'Connection failed':reply.error?'MCP request failed':'Tool returned an error'}
   history.unshift(latest)
   if(history.length>100)history.pop()
   $('run').innerHTML=icon('play')+'Run tool <kbd>'+(apple?'⌘ ↵':'Ctrl ↵')+'</kbd>'
@@ -469,3 +475,4 @@ window.addEventListener('hashchange',route)
 window.addEventListener('pagehide',()=>{if(client&&!client.demo){client.close();client=null;tools=[];history=[];drafts.clear();latest=null;args.value=''}if($('token'))$('token').value=''})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 select(null);refreshBanner();route()
+

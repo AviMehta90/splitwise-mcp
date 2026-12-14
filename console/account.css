@@ -4,4 +4,5 @@ body:has(#admin:not([hidden])) .account{width:min(94%,1120px)}.account h3{margin
 
 html.embedded .account{margin:20px auto}html.embedded #backConsole{display:none}
 
+
 .account label{display:block;margin:18px 0 8px;font-size:1rem}.account .field{width:100%;min-width:0;font-size:1rem}.endpoint-code{display:block;overflow-wrap:anywhere;line-height:1.65}.token-row{padding:16px 0;border-bottom:1px solid var(--edge)}.token-row strong{display:block}.token-row p{font-size:.9rem}.account #newToken{margin:22px 0;padding:18px;background:var(--raised);border-radius:12px}.account #tokenValue{height:90px;resize:vertical}.account button:disabled{opacity:.5}
