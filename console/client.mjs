@@ -23,7 +23,7 @@ export function getArgs(raw){
 }
 const advice={
   400:'Check the endpoint path, protocol version and request arguments.',
-  401:'Check the MCP access token and its expiry. Never use a Splitwise key.',
+  401:'Sign in again for your account connection, or check the MCP token and its expiry. Never use a Splitwise key.',
   403:'Check your MCP permissions and the origin allowlist.',
   404:'Verify the endpoint path. A session may also have expired. Reconnect to start a new one.',
   405:'The endpoint must accept POST for Streamable HTTP.',
@@ -63,7 +63,7 @@ async function readPacket(res,id){
   }finally{reader.cancel().catch(()=>{})}
 }
 function errorText(err){return 'MCP '+err.code+' · '+err.message}
-export function createClient(value,token='',timeout=20000){
+export function createClient(value,token='',timeout=20000,request=fetch){
   const endpoint=validUrl(value)
   token=token.trim()
   if(token&&(!/^[\x21-\x7e]+$/.test(token)||token.length>8192))throw new Error('Enter only the MCP bearer token, without a prefix or whitespace.')
@@ -80,7 +80,7 @@ export function createClient(value,token='',timeout=20000){
     if(closed)invalid('Session closed. Reconnect to continue.')
     const stage=body.method
     try{
-      const res=await fetch(endpoint,{...options,method:'POST',signal,headers:headers(),body:JSON.stringify(body)})
+      const res=await request(endpoint,{...options,method:'POST',signal,headers:headers(),body:JSON.stringify(body)})
       if(!res.ok)invalid('HTTP '+res.status+' · '+(advice[res.status]||'Check the MCP service and its logs before retrying.'))
       if(stage==='initialize')session=res.headers.get('Mcp-Session-Id')||''
       if(!('id' in body)){res.body?.cancel().catch(()=>{});return}
@@ -126,7 +126,7 @@ export function createClient(value,token='',timeout=20000){
   }
   return {
     demo:false,endpoint,get name(){return typeof info.name==='string'?info.name:'MCP server'},
-    get protocol(){return protocol},get info(){return info},get capabilities(){return capabilities},get authenticated(){return !!token},
+    get protocol(){return protocol},get info(){return info},get capabilities(){return capabilities},get authenticated(){return !!token||request!==fetch},
     async connect(){
       const signal=AbortSignal.timeout(timeout),init=await rpc('initialize',initParams,signal)
       if(!versions.includes(init.protocolVersion))invalid('Unsupported MCP version. Expected '+versions.join(', ')+'.')
@@ -144,7 +144,7 @@ export function createClient(value,token='',timeout=20000){
       return reply
     },
     close(){
-      if(session&&!closed)fetch(endpoint,{...options,method:'DELETE',headers:headers(),signal:AbortSignal.timeout(3500)}).catch(()=>{})
+      if(session&&!closed)request(endpoint,{...options,method:'DELETE',headers:headers(),signal:AbortSignal.timeout(3500)}).catch(()=>{})
       closed=true
       token=session=''
     }

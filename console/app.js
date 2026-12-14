@@ -11,7 +11,7 @@ const timing=ms=>Math.round(ms)+' ms'
 const byteCount=n=>n>=1024?(n/1024).toFixed(1)+' KB':n+' B'
 const args=$('args'),modal=$('modal'),content=$('content')
 const demo=demoClient()
-let client=demo,tools=demoTools,active,history=[],requestNo=0,busy=false,latest=null,raw=false,schema=false,toastTimer
+let client=null,tools=[],active,history=[],requestNo=0,busy=false,latest=null,raw=false,schema=false,toastTimer
 let drafts=new Map(),diagnostic='',connectedAt=new Date(),page='console',stale=false
 const apple=/iPhone|Mac|iPad/.test(navigator.platform)
 $('keyHint').textContent=apple?'⌘ ↵':'Ctrl ↵'
@@ -69,20 +69,29 @@ $('theme').onclick=()=>{
   setTitle($('theme'),'Switch to '+(next==='dark'?'light':'dark')+' mode')
   $('theme').innerHTML=icon(next==='dark'?'sun':'moon')
 }
-let accountEmail=null
+const accountEndpoint='https://kuiysvmlddnghlwgcoyr.supabase.co/functions/v1/splitwise-gateway/mcp'
+let accountEmail=null,accountConnected=false,accountGeneration=0
 const accountModal=$('accountModal'),accountFrame=$('accountFrame')
 function openAccount(){if(modal.open)modal.close();if(!accountModal.open)accountModal.showModal()}
 $('closeAccount').onclick=()=>accountModal.close()
 window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==accountFrame.contentWindow||e.data?.type!=='splitwise-account')return
-  accountEmail=typeof e.data.email==='string'?e.data.email:null
+  const email=typeof e.data.email==='string'?e.data.email:null
+  const changed=email!==accountEmail
+  if(changed){accountGeneration++;history=[];drafts.clear();latest=null}
+  accountEmail=email
+  accountConnected=!!email&&e.data.connected===true
+  if(client?.account&&(!accountConnected||changed)){changeClient(null,[]);history=[];refreshBanner()}
+  if(accountConnected&&!client?.account&&!busy)connectAccount()
+  if(changed){showResult();refreshBanner();if(page!=='console')renderPage()}
   $('profile').textContent=accountEmail?'Account':'Sign in'
   $('profile').title=accountEmail||'Sign in with Google'
   $('profile').setAttribute('aria-label',accountEmail?'Your account':'Sign in with Google')
 })
 $('profile').textContent='Sign in'
+setTitle($('profile'),'Sign in with Google')
 $('profile').onclick=()=>{
-  dialog('Your account','<p>'+icon('lock')+' <strong>'+esc(accountEmail||'You are not signed in')+'</strong></p><p>Manage your account, sign-in and admin access here. The MCP playground connection is currently managed separately.</p><div class="modal-foot">'+button('cancel','Close')+button('openAccount',accountEmail?'Open account':'Sign in with Google','primary')+(accountEmail?button('signoutAccount','Sign out'):'')+'</div>')
+  dialog('Your account','<p>'+icon('lock')+' <strong>'+esc(accountEmail||'You are not signed in')+'</strong></p><p>Manage your account, sign-in and admin access here. Connect your own Splitwise account and manage your agent tokens here.</p><div class="modal-foot">'+button('cancel','Close')+button('openAccount',accountEmail?'Open account':'Sign in with Google','primary')+(accountEmail?button('signoutAccount','Sign out'):'')+'</div>')
   $('openAccount').onclick=openAccount
   if($('signoutAccount'))$('signoutAccount').onclick=()=>{accountFrame.contentWindow.postMessage({type:'splitwise-signout'},location.origin);modal.close()}
 }
@@ -94,7 +103,7 @@ function refreshBanner(){
   $('copyEndpoint').hidden=!client
   $('state').className='badge '+(online?'ok':'bad')
   $('state').textContent=online?'Connected':stale?'Connection error':'Disconnected'
-  $('notice').innerHTML=client?.demo?icon('flask')+' <strong>Demo mode</strong> <b>·</b> Simulated data only':client?icon('lock')+' <strong>Live endpoint</strong> <b>·</b> Requests can affect real data':icon('alert')+' Disconnected'
+  $('notice').innerHTML=client?.demo?icon('flask')+' <strong>Demo mode</strong> <b>·</b> Simulated data only':client?icon('lock')+' <strong>Live endpoint</strong> <b>·</b> Requests can affect real data':icon('lock')+' <strong>Live setup</strong> <b>·</b> Sign in and connect your Splitwise account, or choose demo mode'
   $('protocol').textContent=client?'MCP '+client.protocol:'MCP'
   $('toolCount').textContent=tools.length
   $('historyCount').hidden=!history.length
@@ -273,10 +282,43 @@ async function run(){
 }
 $('run').onclick=run
 document.addEventListener('keydown',e=>{
-  if(modal.open||$('full').open||page!=='console')return
+  if(modal.open||accountModal.open||$('full').open||page!=='console')return
   if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();run()}
   if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();picker(true);$('search').focus()}
 })
+async function accountRequest(endpoint,options){
+  if(endpoint!==accountEndpoint)throw new TransportError('Account transport requires the configured personal endpoint.')
+  const id=crypto.randomUUID()
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>{window.removeEventListener('message',receive);options.signal?.removeEventListener('abort',abort)}
+    const abort=()=>{cleanup();reject(new TransportError('Account request ended. Sign in again if needed.'))}
+    const receive=e=>{
+      if(e.origin!==location.origin||e.source!==accountFrame.contentWindow||e.data?.type!=='splitwise-mcp-response'||e.data.id!==id)return
+      cleanup()
+      resolve(new Response(e.data.status===204?null:e.data.body,{status:e.data.status,headers:e.data.headers}))
+    }
+    if(options.signal?.aborted)return abort()
+    window.addEventListener('message',receive)
+    options.signal?.addEventListener('abort',abort,{once:true})
+    accountFrame.contentWindow.postMessage({type:'splitwise-mcp-request',id,body:options.body},location.origin)
+  })
+}
+async function connectAccount(){
+  if(busy)return
+  if(!accountConnected){openAccount();return}
+  if(modal.open)modal.close()
+  const generation=accountGeneration
+  let next
+  setBusy(true)
+  try{
+    next=createClient(accountEndpoint,'',25000,accountRequest)
+    next.account=true
+    const catalog=await next.connect()
+    if(generation!==accountGeneration||!accountConnected){next.close();return}
+    changeClient(next,catalog);toast('Your live account connected · '+catalog.length+' read-only tools')
+  }catch(e){next?.close();diagnostic=e.message;toast(e.message)}
+  finally{setBusy(false);refreshBanner()}
+}
 function changeClient(next,list){
   if(client!==next)client?.close()
   client=next;tools=list;connectedAt=new Date();drafts.clear();diagnostic='';stale=false
@@ -288,13 +330,14 @@ function configure(mode=client?.demo?'demo':'live'){
   const live=mode==='live'
   dialog('Configure connection',
     '<div class="segment"><button id="demoMode" class="'+(!live?'chosen':'')+'">'+icon('flask')+'Demo server</button><button id="liveMode" class="'+(live?'chosen':'')+'">'+icon('server')+'Live server</button></div>'+
-    (live?'<p>Connect directly to a trusted MCP server over Streamable HTTP.</p><label for="url">Server endpoint</label><input type="url" class="field" id="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/mcp"><label for="token">MCP bearer token <span>(optional)</span></label><input type="password" id="token" class="field" autocomplete="off" spellcheck="false" placeholder="In memory only"><p class="note">Use only a short-lived MCP token. Keep all Splitwise credentials on your server. Disconnecting clears the token.</p>':
+    (live?'<p>Use your signed-in account for your personal Splitwise tools.</p>'+button('useAccount',accountEmail?'Open my Splitwise account':'Sign in with Google','primary')+'<p>Or connect another trusted MCP endpoint over Streamable HTTP.</p><label for="url">Server endpoint</label><input type="url" class="field" id="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/mcp"><label for="token">MCP bearer token <span>(optional)</span></label><input type="password" id="token" class="field" autocomplete="off" spellcheck="false" placeholder="In memory only"><p class="note">Use only a short-lived MCP token. Keep all Splitwise credentials on your server. Disconnecting clears the token.</p>':
     '<p>Explore nine tools with simulated Splitwise data. Changes stay in this tab until you reload. No requests go to Splitwise.</p>')+
     '<div role="alert" class="inline-error" id="connectionError" hidden></div><div class="modal-foot">'+button('cancel','Cancel')+button('connect',live?'Connect':'Use demo server','primary')+'</div>')
   $('demoMode').onclick=()=>{if(live)configure('demo')}
   $('liveMode').onclick=()=>{if(!live)configure('live')}
   if(live){
-    $('url').value=client&&!client.demo?client.endpoint:''
+    $('url').value=client&&!client.demo?client.endpoint:accountEndpoint
+    $('useAccount').onclick=()=>accountConnected?connectAccount():openAccount()
     $('url').oninput=()=>{$('token').value=''}
     $('token').onkeydown=$('url').onkeydown=e=>{if(e.key==='Enter')$('connect').click()}
   }
@@ -307,6 +350,10 @@ function configure(mode=client?.demo?'demo':'live'){
     btn.textContent='Connecting...'
     let next
     try{
+      if($('url').value.trim()===accountEndpoint&&!$('token').value.trim()){
+        if(!accountConnected){setBusy(false);openAccount();return}
+        setBusy(false);await connectAccount();return
+      }
       next=createClient($('url').value,$('token').value)
       $('token').value=''
       const catalog=await next.connect()
@@ -378,7 +425,7 @@ function historyPage(){
 }
 function serverPage(){
   sub.innerHTML=head('Server management','Manage the MCP connection for this tab.',button('settings',icon('sliders')+'Configure connection','primary'))+
-    '<section class="panel"><h3>'+esc(client?.name||'No server connected')+'</h3><p><code>'+esc(client?.endpoint||'Connect to the demo or a live endpoint.')+'</code></p>'+
+    '<section class="panel"><h3>'+esc(client?.name||'No server connected')+'</h3><p><code>'+esc(client?.endpoint||'Sign in to connect your Splitwise account, or configure another endpoint.')+'</code></p>'+
     (client?'<div class="status-line"><span class="badge '+(stale?'bad':'ok')+'">'+icon(stale?'alert':'valid')+(stale?'Connection error':'Connected')+'</span><span class="hint">Since '+niceTime(connectedAt)+'</span></div><div class="row">'+button('ping',icon('activity')+'Test connection')+button('reload',icon('refresh')+'Refresh tools')+button('disconnect','Disconnect','danger')+'</div>':'')+
     (diagnostic?'<div class="sample" role="status">'+esc(diagnostic)+'</div>':'')+'</section>'+
     (client?'<div class="grid"><section class="panel"><h3>Session details</h3><dl class="metadata"><dt>Transport</dt><dd>'+(client.demo?'Simulated':'Streamable HTTP')+'</dd><dt>Protocol</dt><dd>'+esc(client.protocol)+'</dd><dt>Tools</dt><dd>'+tools.length+'</dd><dt>Authentication</dt><dd>'+(client.authenticated?'MCP bearer':'None')+'</dd></dl><button class="plain" id="viewCatalog">'+icon('code')+'View API reference</button></section><section class="panel"><h3>Server capabilities</h3>'+sample({serverInfo:client.info,capabilities:client.capabilities})+'</section></div>':'')
@@ -421,4 +468,4 @@ pages.forEach(p=>$(p).onclick=()=>navigate(p))
 window.addEventListener('hashchange',route)
 window.addEventListener('pagehide',()=>{if(client&&!client.demo){client.close();client=null;tools=[];history=[];drafts.clear();latest=null;args.value=''}if($('token'))$('token').value=''})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-select(tools[0]);refreshBanner();route();run()
+select(null);refreshBanner();route()
